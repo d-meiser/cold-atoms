@@ -1,4 +1,5 @@
 from setuptools import setup
+import platform
 import sys
 import os
 
@@ -43,11 +44,11 @@ def get_package_info():
                 ]
     else:
         extra_compile_args += [
-            '-DHAVE_SSE2',
             '-std=c99',
             '-ffast-math',
-            '-ftree-vectorize',
-            '-msse4']
+            '-ftree-vectorize']
+        if platform.machine().lower() in ('x86_64', 'amd64', 'i386', 'i686'):
+            extra_compile_args += ['-DHAVE_SSE2', '-msse4']
 
     extra_link_args = []
 

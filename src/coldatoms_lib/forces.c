@@ -20,7 +20,7 @@ static double distance(const double *r, double delta)
 }
 
 static void coulomb_force_one_pair(const double *r0, const double *r1,
-	double kij, double delta,  double *f)
+	double kij, double delta, double *f, double *reaction)
 {
 	double r[NUM_COMPONENTS];
 	double dist, dist_cubed;
@@ -31,7 +31,9 @@ static void coulomb_force_one_pair(const double *r0, const double *r1,
 	dist = distance(r, delta);
 	dist_cubed = dist * dist * dist;
 	for (m = 0; m < NUM_COMPONENTS; ++m) {
-		f[m] += kij * r[m] / dist_cubed;
+		double impulse = kij * r[m] / dist_cubed;
+		f[m] += impulse;
+		if (reaction != NULL) reaction[m] -= impulse;
 	}
 }
 
@@ -48,10 +50,12 @@ void ca_coulomb_force(const double *positions, double charge, double dt,
 	for (i = 0; i < num_ptcls; ++i) {
 		r0 = &positions[i * NUM_COMPONENTS];
 		f = &forces[i * NUM_COMPONENTS];
-		for (j = 0; j < num_ptcls; ++j) {
-			if (j == i) continue;
+		/* Earlier pairs already added the contributions from j < i.
+		 * This preserves ascending partner order for each particle. */
+		for (j = i + 1; j < num_ptcls; ++j) {
 			r1 = &positions[j * NUM_COMPONENTS];
-			coulomb_force_one_pair(r0, r1, kij, delta, f);
+			coulomb_force_one_pair(r0, r1, kij, delta, f,
+				&forces[j * NUM_COMPONENTS]);
 		}
 	}
 }
@@ -76,7 +80,7 @@ void ca_coulomb_force_per_particle_charge(const double *positions,
 			if (j == i) continue;
 			r1 = &positions[j * NUM_COMPONENTS];
 			kij = ki * charge[j];
-			coulomb_force_one_pair(r0, r1, kij, delta, f);
+			coulomb_force_one_pair(r0, r1, kij, delta, f, NULL);
 		}
 	}
 }
